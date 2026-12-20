@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>И-Цзин. Гексаграмма дня</title>
+  <meta name="description" content="И-Цзин по-новому: 64 гексаграммы в стихах с короткой стратегией дня. Один бросок в сутки — кости, стихии и совет, который останется с вами.">
+  <style>
+    body { font-family: Georgia, 'Times New Roman', serif; max-width: 640px;
+           margin: 0 auto; padding: 24px 16px; background: #faf8f2; color: #2b2b2b; }
+    h1 { font-size: 1.5em; margin: 0 0 4px; }
+    .sub { color: #777; font-size: 0.9em; margin-bottom: 20px; }
+    #roll { font-size: 1.2em; padding: 12px 48px; border-radius: 8px;
+            border: 1px solid #b9a274; background: #f3ead5; cursor: pointer; }
+    #roll:active { transform: scale(0.97); }
+    #roll:disabled { opacity: .5; cursor: default; }
+    .card { margin-top: 24px; }
+    .head { display: flex; align-items: flex-start; gap: 14px; }
+    .htext { flex: 1; }
+    .htext h2 { margin: 0; font-size: 1.25em; }
+    .htext .interp { color: #777; font-weight: normal; }
+    .elements { text-align: center; font-size: 1.6em; line-height: 1.15; min-width: 48px; }
+    .element-words { color: #888; font-size: 0.85em; margin: 6px 0 12px; }
+    pre.poem { font-family: inherit; white-space: pre-wrap; font-size: 1.02em;
+               line-height: 1.55; margin: 12px 0; }
+    .strategy-box { background: #f1ede2; border-left: 4px solid #b9a274;
+                    padding: 12px 16px; border-radius: 0 8px 8px 0; }
+    .strategy-box h3 { margin: 0 0 8px; font-size: 1em; }
+    .note { color: #999; font-size: 0.8em; margin-top: 18px; text-align: center; }
+    footer { margin-top: 24px; font-size: 12px; color: #888; text-align: center; }
+    .fill-note { text-align: center; color: #777; margin-top: 32px; }
+  </style>
+</head>
+<body>
+  <h1>И-Цзин. Гексаграмма дня</h1>
+  <p class="sub">Один бросок в сутки. И-Цзин не любит, когда переспрашивают:
+     второй ответ вы уже не услышите — услышите, что хотели услышать.</p>
+
+  <button id="roll" onclick="roll()">Жми!</button>
+
+  <div id="result"></div>
+  <p class="fill-note" id="fill-note">Архив гексаграмм наполняется.</p>
+
+  <footer>Стихотворные тексты — авторская интерпретация метафорических карт И-Цзин в редакции Б.&nbsp;Виногродского</footer>
+
+  <!-- Код счётчика Метрики вставить сюда -->
+
+<script>
+(function () {
+  var KEY = 'iching_last_roll';   // хранит дату последнего броска
+  var out = document.getElementById('result');
+  var btn = document.getElementById('roll');
+  var note = document.getElementById('fill-note');
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+  }
+
+  fetch('iching.json')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (!data || !data.length) throw new Error('empty');
+      note.style.display = 'none';
+
+      var last = localStorage.getItem(KEY);
+      if (last === today()) {
+        var saved = JSON.parse(localStorage.getItem(KEY + '_hex') || 'null');
+        if (saved) { show(saved, true); }
+        btn.disabled = true;
+        btn.textContent = 'Завтра';
+        return;
+      }
+
+      window.roll = function () {
+        var hex = data[Math.floor(Math.random() * data.length)];
+        localStorage.setItem(KEY, today());
+        localStorage.setItem(KEY + '_hex', JSON.stringify(hex));
+        btn.disabled = true;
+        btn.textContent = 'Завтра';
+        show(hex, false);
+      };
+
+      btn.disabled = false;
+    })
+    .catch(function () { note.style.display = ''; btn.disabled = true; });
+
+  function show(hex, again) {
+    out.innerHTML =
+      '<div class="card">' +
+        '<div class="head">' +
+          '<div class="htext">' +
+            '<h2>Гексаграмма ' + hex.id + '. ' + hex.name +
+              ' <span class="interp">— ' + (hex.title || '') + '</span></h2>' +
+            '<div class="element-words">' + (hex.element_upper || '') + ' над ' +
+              (hex.element_lower || '') + '</div>' +
+          '</div>' +
+          '<div class="elements">' + (hex.emoji_upper || '') + '<br>' + (hex.emoji_lower || '') + '</div>' +
+        '</div>' +
+        '<pre class="poem">' + (hex.text || '') + '</pre>' +
+        '<div class="strategy-box"><h3>Стратегия дня</h3>' + (hex.strategy || '') + '</div>' +
+        (again ? '<p class="note">Это ваша гексаграмма на сегодня.</p>' : '') +
+      '</div>';
+    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+})();
+</script>
+</body>
+</html>

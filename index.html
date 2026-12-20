@@ -29,6 +29,13 @@
     .note { color: #999; font-size: 0.8em; margin-top: 18px; text-align: center; }
     footer { margin-top: 24px; font-size: 12px; color: #888; text-align: center; }
     .fill-note { text-align: center; color: #777; margin-top: 32px; }
+    .stats { margin-top: 24px; padding: 12px 16px; background: #f7f3e8;
+             border: 1px solid #e3d9c2; border-radius: 8px; font-size: 0.92em; }
+    .stats h3 { margin: 0 0 8px; font-size: 1em; color: #6b5d3f; }
+    .stats .total { margin-bottom: 6px; }
+    .stats ul { list-style: none; margin: 0; padding: 0; color: #555; }
+    .stats li { padding: 2px 0; }
+    .stats .empty { color: #999; font-style: italic; }
   </style>
 </head>
 <body>
@@ -40,13 +47,20 @@
   <div id="result"></div>
   <p class="fill-note" id="fill-note">Архив гексаграмм наполняется.</p>
 
+  <div class="stats" id="stats">
+    <h3>Ваши броски</h3>
+    <div class="total" id="stat-total">Бросков: 0</div>
+    <ul id="stat-history"><li class="empty">Пока ни одного броска</li></ul>
+  </div>
+
   <footer>Стихотворные тексты — авторская интерпретация гексаграмм И-Цзин в редакции Александра Нестеренко </footer>
 
   <!-- Код счётчика Метрики вставить сюда -->
 
 <script>
 (function () {
-  var KEY = 'iching_last_roll';   // хранит дату последнего броска
+  var KEY = 'iching_last_roll';      // хранит дату последнего броска
+  var HKEY = 'iching_history';       // хранит историю бросков
   var out = document.getElementById('result');
   var btn = document.getElementById('roll');
   var note = document.getElementById('fill-note');
@@ -56,16 +70,50 @@
     return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
   }
 
+  function fmtDate(iso) {
+    var p = iso.split('-');
+    return (p[1].length < 2 ? '0' + p[1] : p[1]) + '.' +
+           (p[2].length < 2 ? '0' + p[2] : p[2]);
+  }
+
+  function renderHistory() {
+    var arr = [];
+    try { arr = JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) {}
+    document.getElementById('stat-total').textContent = 'Бросков: ' + arr.length;
+    var ul = document.getElementById('stat-history');
+    if (!arr.length) {
+      ul.innerHTML = '<li class="empty">Пока ни одного броска</li>';
+      return;
+    }
+    var last = arr.slice(-7).reverse(), html = '';
+    for (var i = 0; i < last.length; i++) {
+      html += '<li>' + fmtDate(last[i].date) + ' — №' + last[i].id + ' ' +
+              last[i].name + (last[i].title ? ' — ' + last[i].title : '') + '</li>';
+    }
+    ul.innerHTML = html;
+  }
+
+  function addHistory(hex) {
+    var arr = [];
+    try { arr = JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) {}
+    if (!arr.some(function (e) { return e.date === today(); })) {
+      arr.push({ date: today(), id: hex.id, name: hex.name, title: hex.title || '' });
+      localStorage.setItem(HKEY, JSON.stringify(arr));
+    }
+    renderHistory();
+  }
+
   fetch('iching.json')
     .then(function (r) { return r.json(); })
     .then(function (data) {
       if (!data || !data.length) throw new Error('empty');
       note.style.display = 'none';
+      renderHistory();
 
       var last = localStorage.getItem(KEY);
       if (last === today()) {
         var saved = JSON.parse(localStorage.getItem(KEY + '_hex') || 'null');
-        if (saved) { show(saved, true); }
+        if (saved) { show(saved, true); addHistory(saved); }
         btn.disabled = true;
         btn.textContent = 'Завтра';
         return;
@@ -77,6 +125,7 @@
         localStorage.setItem(KEY + '_hex', JSON.stringify(hex));
         btn.disabled = true;
         btn.textContent = 'Завтра';
+        addHistory(hex);
         show(hex, false);
       };
 
